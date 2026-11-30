@@ -16,24 +16,28 @@ import (
 )
 
 type pageLevel struct {
-	GameID     int64
-	ID         int
-	Name       string
-	Author     string
-	Difficulty string
-	Position   int
-	VideoURL   string
-	Verifier   string
-	Icon       string
-	Points     int
+	GameID            int64
+	ID                int
+	Name              string
+	Author            string
+	Difficulty        string
+	Position          int
+	VideoURL          string
+	Verifier          string
+	Icon              string
+	Points            int
+	Upcoming          bool
+	ProjectedPosition int
+	ClassicSlot       int
 }
 
 type pagePlayer struct {
-	ID          int64
-	Name        string
-	Rank        *int64
-	Points      int64
-	Completions int64
+	ID                 int64
+	Name               string
+	Rank               *int64
+	Points             int64
+	Completions        int64
+	LeaderboardRemoved bool
 }
 
 type pageRecord struct {
@@ -66,9 +70,8 @@ func RegisterDatabasePages(r *gin.Engine, pool *pgxpool.Pool) {
 	RegisterLevelManagement(r, pool)
 	RegisterCompletionRequests(r, pool)
 	RegisterCompletionSubmission(r, pool)
-	r.GET("/", func(c *gin.Context) {
-		c.Redirect(http.StatusFound, "/demonlist")
-	})
+	registerWelcomePages(r, false)
+	r.GET("/future", futureListHandler(pool))
 	r.GET("/api/levels", ListLevelsHandler(pool))
 	r.GET("/api/levels/version", func(c *gin.Context) {
 		middleware.NoStore(c)
@@ -145,8 +148,9 @@ func RegisterDatabasePages(r *gin.Engine, pool *pgxpool.Pool) {
 			pageError(c, err)
 			return
 		}
-		renderPage(c, http.StatusOK, "level.html", gin.H{"Level": level, "Records": records})
+		renderPage(c, http.StatusOK, "level.html", gin.H{"Level": level, "Records": records, "Promotion": promotionForm{Position: level.ClassicSlot}})
 	})
+	r.POST("/players/:id/remove-from-leaderboard", middleware.RequireAdmin(), removeFromLeaderboard(pool))
 	r.GET("/players/:id", func(c *gin.Context) {
 		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 		if err != nil || id <= 0 {
@@ -177,6 +181,15 @@ func RegisterDatabasePages(r *gin.Engine, pool *pgxpool.Pool) {
 			pageError(c, err)
 			return
 		}
-		renderPage(c, http.StatusOK, "player.html", gin.H{"Player": player, "Records": records})
+		data := gin.H{"Player": player, "Records": records}
+		if c.GetString("accountRole") == "admin" && !player.LeaderboardRemoved {
+			levels, err := verifiedClassicLevels(c.Request.Context(), pool, id)
+			if err != nil {
+				pageError(c, err)
+				return
+			}
+			data["VerifiedClassic"] = levels
+		}
+		renderPage(c, http.StatusOK, "player.html", data)
 	})
 }

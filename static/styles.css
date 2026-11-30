@@ -52,7 +52,7 @@ header {
 .logo:hover { color: #ffd19a; }
 .navigation, .account-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
-.navigation a, .account-nav a, .account-nav button {
+.navigation a, .list-picker summary, .account-nav a, .account-nav button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -71,7 +71,7 @@ header {
 }
 
 .account-nav a, .account-nav button { border-color: #ffffff52; }
-.navigation a:hover, .account-nav a:hover, .account-nav button:hover {
+.navigation a:hover, .list-picker summary:hover, .account-nav a:hover, .account-nav button:hover {
     background: #ffffff22;
     color: white;
 }
@@ -125,7 +125,7 @@ header {
 @media (max-width: 600px) {
     .header-inner { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .navigation, .account-nav { justify-content: flex-start; }
-    .navigation a, .account-nav a, .account-nav button { padding-inline: 10px; }
+    .navigation a, .list-picker summary, .account-nav a, .account-nav button { padding-inline: 10px; }
 }
 
 /* Подвал */

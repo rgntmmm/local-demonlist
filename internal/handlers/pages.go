@@ -33,9 +33,9 @@ type previewRecord struct {
 // access and player models are implemented. It does not register write routes.
 func RegisterPreviewPages(r *gin.Engine) {
 	levels := []models.Level{
-		{ID: 1, Name: "Sample Level A", Author: "ExampleCreator", Difficulty: "Extreme", Position: 1, Verifier: "ExamplePlayer", Points: points.PositionPoints[1]},
-		{ID: 2, Name: "Sample Level B", Author: "AnotherCreator", Difficulty: "Insane", Position: 2, Points: points.PositionPoints[2]},
-		{ID: 3, Name: "Sample Level C", Author: "ExampleCreator", Difficulty: "Hard", Position: 3, Points: points.PositionPoints[3]},
+		{ID: 1, Name: "Sample Level A", Author: "ExampleCreator", Difficulty: "Extreme", Position: 1, ProjectedPosition: 1, Verifier: "ExamplePlayer", Points: points.PositionPoints[1]},
+		{ID: 2, Name: "Sample Level B", Author: "AnotherCreator", Difficulty: "Insane", Position: 2, ProjectedPosition: 2, Points: points.PositionPoints[2]},
+		{ID: 3, Name: "Sample Level C", Author: "ExampleCreator", Difficulty: "Hard", Position: 3, ProjectedPosition: 3, Points: points.PositionPoints[3]},
 	}
 	record := previewRecord{
 		PlayerID: 1, PlayerName: "ExamplePlayer", LevelID: levels[0].ID,
@@ -46,8 +46,9 @@ func RegisterPreviewPages(r *gin.Engine) {
 		Points: record.Points, Completions: 1,
 	}
 
-	r.GET("/", func(c *gin.Context) {
-		c.Redirect(http.StatusFound, "/demonlist")
+	registerWelcomePages(r, true)
+	r.GET("/future", func(c *gin.Context) {
+		c.HTML(http.StatusOK, "future.html", gin.H{"Levels": levels, "Preview": true})
 	})
 	r.GET("/demonlist", func(c *gin.Context) {
 		query := strings.TrimSpace(c.Query("query"))
@@ -69,7 +70,7 @@ func RegisterPreviewPages(r *gin.Engine) {
 	})
 	r.GET("/levels/new", func(c *gin.Context) {
 		c.HTML(http.StatusOK, "add_level.html", gin.H{
-			"Form":  models.CreateLevelRequest{Position: len(levels) + 1},
+			"Form": models.CreateLevelRequest{Position: len(levels) + 1, List: c.Query("list")}, "Options": levels, "EditID": 0,
 			"Error": "", "CSRFToken": "", "Preview": true,
 		})
 	})
@@ -101,5 +102,11 @@ func RegisterPreviewPages(r *gin.Engine) {
 			"Player":  player,
 			"Records": []previewRecord{record}, "Preview": true,
 		})
+	})
+}
+
+func registerWelcomePages(r *gin.Engine, preview bool) {
+	r.GET("/", func(c *gin.Context) {
+		renderPage(c, http.StatusOK, "welcome.html", gin.H{"Preview": preview, "IsWelcome": true})
 	})
 }

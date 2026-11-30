@@ -1,0 +1,24 @@
+{{define "welcome.html"}}
+{{template "header" .}}
+<section class="welcome" aria-labelledby="welcome-title">
+    <div class="welcome-hero">
+        <div><p class="eyebrow">Geometry Dash</p><h1 id="welcome-title">Local<br>Demonlist</h1></div>
+        <img src="/static/images/footer-icon-cutout.png" alt="" width="156" height="156">
+    </div>
+    <nav class="welcome-links" aria-label="Explore the demonlist">
+        <a class="welcome-card" href="/demonlist">
+            <h2>Classic Demonlist</h2><span class="welcome-arrow" aria-hidden="true">↗</span>
+            <p>Verified levels ranked by difficulty. Earn points for completions.</p>
+        </a>
+        <a class="welcome-card welcome-future" href="/future">
+            <h2>Future Demonlist</h2><span class="welcome-arrow" aria-hidden="true">↗</span>
+            <p>Projected rankings for verified and upcoming levels.</p>
+        </a>
+        <a class="welcome-card welcome-players" href="/leaderboard">
+            <h2>Player leaderboard</h2><span class="welcome-arrow" aria-hidden="true">↗</span>
+            <p>Player standings by points earned in Classic.</p>
+        </a>
+    </nav>
+</section>
+{{template "footer" .}}
+{{end}}

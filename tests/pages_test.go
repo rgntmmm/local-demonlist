@@ -22,7 +22,9 @@ func TestPreviewPages(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/", 302, "/demonlist"},
+		{"/", 200, "Classic Demonlist"},
+		{"/", 200, `href="/future"`},
+		{"/future", 200, "Sample Level A"},
 		{"/demonlist", 200, "Sample Level A"},
 		{"/demonlist?query=AnotherCreator", 200, "Sample Level B"},
 		{"/demonlist?query=missing", 200, "No matching levels"},
@@ -43,6 +45,12 @@ func TestPreviewPages(t *testing.T) {
 				t.Fatalf("GET %s: status %d, expected %d and body containing %q", tc.path, w.Code, tc.status, tc.body)
 			}
 			if tc.status == 200 && tc.path != "/static/styles.css" {
+				header, _, found := strings.Cut(w.Body.String(), "</header>")
+				for _, link := range []string{`href="/demonlist"`, `href="/future"`, `href="/leaderboard"`, `<summary>Demonlist</summary>`} {
+					if !found || strings.Contains(header, link) != (tc.path != "/") {
+						t.Errorf("unexpected header navigation for %s: %s", tc.path, link)
+					}
+				}
 				if !strings.Contains(w.Header().Get("Content-Type"), "text/html") || !strings.Contains(w.Body.String(), `/static/styles.css`) {
 					t.Fatal("expected HTML page with stylesheet link")
 				}

@@ -1,0 +1,30 @@
+{{define "future.html"}}
+{{template "header" .}}
+<section aria-labelledby="page-title" {{if .Levels}}data-filter-list{{end}}>
+    <div class="page-heading">
+        <p class="eyebrow">Projected rankings</p>
+        <h1 id="page-title">Future Demonlist</h1>
+        <p class="muted">Upcoming levels alongside the Classic list. Only Classic placements award points.</p>
+        {{if .IsAdmin}}<a class="button" href="/levels/new?list=future">Add upcoming level</a>{{end}}
+    </div>
+    {{if .Levels}}
+    <div class="list-controls" data-filter-controls hidden>
+        <label>Filter levels<input type="search" placeholder="Name or creator"></label>
+        <p class="muted list-status" role="status"></p>
+    </div>
+    {{end}}
+    <div class="listing-frame">
+        <ol class="level-list" aria-label="Projected positions">
+            {{range .Levels}}
+            <li class="level-card" value="{{.ProjectedPosition}}" data-filter-text="{{.Name}} {{.Author}}">
+                <span class="position">#{{.ProjectedPosition}}</span>
+                {{if .Icon}}<img class="level-icon" src="{{.Icon}}" alt="" width="64" height="64" loading="lazy">{{end}}
+                <div class="level-info"><h2><a href="/levels/{{.ID}}">{{.Name}}</a></h2><p class="muted">Creator: {{.Author}}</p></div>
+                <div class="level-meta"><span class="badge">{{if .Upcoming}}Upcoming{{else}}Classic #{{.Position}}{{end}}</span><span>{{.Difficulty}} Demon</span></div>
+            </li>
+            {{else}}<li class="empty-state">No levels have been added yet.</li>{{end}}
+        </ol>
+    </div>
+</section>
+{{template "footer" .}}
+{{end}}

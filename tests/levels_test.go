@@ -32,7 +32,7 @@ func TestLevelManagementPermissions(t *testing.T) {
 			}
 		})
 		handlers.RegisterDatabasePages(r, nil)
-		for _, path := range []string{"/levels", "/levels/1/edit", "/levels/1/archive", "/levels/1/delete", "/admin/completion-requests/1/review"} {
+		for _, path := range []string{"/players/1/remove-from-leaderboard", "/levels", "/levels/1/edit", "/levels/1/promote", "/levels/1/archive", "/levels/1/delete", "/admin/completion-requests/1/review"} {
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
 			want := http.StatusUnauthorized
@@ -332,4 +332,101 @@ func TestLevelManagementDatabase(t *testing.T) {
 	if w.Code != 403 {
 		t.Fatalf("cross-site write: %d", w.Code)
 	}
+
+	t.Run("future list lifecycle", func(t *testing.T) {
+		check := func(method, path, body string, status int) *httptest.ResponseRecorder {
+			t.Helper()
+			w := request(method, path, body)
+			if w.Code != status {
+				t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body.String())
+			}
+			return w
+		}
+		var anchor int
+		var takenID string
+		if err := pool.QueryRow(ctx, "SELECT id,game_id::text FROM levels WHERE position=2").Scan(&anchor, &takenID); err != nil {
+			t.Fatal(err)
+		}
+		create := func(name string, before int) (int, string) {
+			w := check("POST", "/levels", url.Values{"name": {name}, "author": {"Tester"}, "difficulty": {"Extreme"}, "list": {"future"}, "before_id": {fmt.Sprint(before)}}.Encode(), 303)
+			path := w.Header().Get("Location")
+			var id int
+			if _, err := fmt.Sscanf(path, "/levels/%d", &id); err != nil {
+				t.Fatal(err)
+			}
+			return id, path
+		}
+		target, path := create("Upcoming target", anchor)
+		sibling, siblingPath := create("Upcoming sibling", target)
+		check("GET", "/levels/new?list=future", "", 200)
+		if !strings.Contains(check("GET", path+"/edit", "", 200).Body.String(), "Place in Future before") {
+			t.Fatal("missing forecast placement control")
+		}
+		if !strings.Contains(check("GET", path, "", 200).Body.String(), "Move to Classic") {
+			t.Fatal("missing promotion action")
+		}
+		for _, route := range []string{"/api/levels", "/demonlist?view=server", "/archive"} {
+			if strings.Contains(check("GET", route, "", 200).Body.String(), "Upcoming target") {
+				t.Fatalf("forecast leaked into %s", route)
+			}
+		}
+		check("POST", "/completion-requests", "level=Upcoming+target&attempts=1&contact_type=discord&contact=test", 400)
+		check("POST", siblingPath+"/edit", url.Values{"list": {"future"}, "name": {"Upcoming sibling"}, "author": {"Tester"}, "difficulty": {"Hard"}, "before_id": {fmt.Sprint(target)}}.Encode(), 303)
+		rank := func(id int, want int) {
+			t.Helper()
+			var got int
+			if err := pool.QueryRow(ctx, "SELECT projected_position FROM future_placements WHERE id=$1", id).Scan(&got); err != nil || got != want {
+				t.Fatalf("rank of %d: %d, want %d (%v)", id, got, want, err)
+			}
+		}
+		rank(sibling, 2)
+		rank(target, 3)
+		rank(anchor, 4)
+		if !strings.Contains(check("GET", "/future", "", 200).Body.String(), "Upcoming target") {
+			t.Fatal("missing forecast")
+		}
+		data := url.Values{"position": {"2"}, "game_id": {takenID}, "verifier": {"FutureVerifier"}, "video_url": {"https://example.com/verification"}}
+		check("POST", path+"/promote", "position=2", 400)
+		check("POST", path+"/promote", data.Encode(), 409)
+		rank(target, 3)
+		data.Set("game_id", "8999999999999911")
+		w := check("POST", path+"/promote", data.Encode(), 303)
+		if w.Header().Get("Location") != path {
+			t.Fatal("level URL changed")
+		}
+		check("POST", path+"/promote", data.Encode(), 409)
+		rank(sibling, 2)
+		rank(target, 3)
+		rank(anchor, 4)
+		var score, completions int
+		if err := pool.QueryRow(ctx, "SELECT total_points,completed_count FROM player_leaderboard WHERE display_name='FutureVerifier'").Scan(&score, &completions); err != nil || score != 950 || completions != 1 {
+			t.Fatalf("verifier result: %d %d %v", score, completions, err)
+		}
+		var verifiedPlayer int64
+		if err := pool.QueryRow(ctx, "SELECT verifier_player_id FROM levels WHERE id=$1", target).Scan(&verifiedPlayer); err != nil {
+			t.Fatal(err)
+		}
+		profile := fmt.Sprintf("/players/%d", verifiedPlayer)
+		remove := profile + "/remove-from-leaderboard"
+		if !strings.Contains(check("GET", profile, "", 200).Body.String(), "cannot be removed") {
+			t.Fatal("missing verifier protection")
+		}
+		check("POST", remove, "", 409)
+		check("POST", path+"/archive", "", 303)
+		if !strings.Contains(check("GET", profile, "", 200).Body.String(), "Confirm removal") {
+			t.Fatal("missing confirmation")
+		}
+		check("POST", remove, "", 303)
+		if strings.Contains(check("GET", "/leaderboard", "", 200).Body.String(), "FutureVerifier") {
+			t.Fatal("removed player still listed")
+		}
+		if !strings.Contains(check("GET", profile, "", 200).Body.String(), "Upcoming target") {
+			t.Fatal("missing archived completion")
+		}
+
+		rank(sibling, 2)
+		rank(anchor, 3)
+		check("POST", fmt.Sprintf("/levels/%d/delete", anchor), "", 303)
+		rank(sibling, 2)
+	})
 }

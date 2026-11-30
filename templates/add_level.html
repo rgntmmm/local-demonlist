@@ -13,11 +13,27 @@
     <form class="panel level-form" action="{{if .EditID}}/levels/{{.EditID}}/edit{{else}}/levels{{end}}" method="post">
         {{if .CSRFToken}}<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">{{end}}
         {{if .Error}}<div class="form-error" role="alert"><strong>Could not save the level.</strong><p>{{.Error}}</p></div>{{end}}
+        {{if not .EditID}}
+        <nav class="form-actions" aria-label="Choose destination list">
+            <a class="button" href="/levels/new" {{if ne .Form.List "future"}}aria-current="page"{{end}}>Classic</a>
+            <a class="button" href="/levels/new?list=future" {{if eq .Form.List "future"}}aria-current="page"{{end}}>Future</a>
+        </nav>
+        {{end}}
+        {{if eq .Form.List "future"}}
+        <input type="hidden" name="list" value="future">
+        <div class="form-field"><label for="before-level">Place in Future before</label>
+            <select id="before-level" name="before_id">
+                <option value="0">End of the Future list</option>
+                {{range .Options}}{{if ne .ID $.EditID}}<option value="{{.ID}}" {{if eq $.Form.BeforeID .ID}}selected{{end}}>#{{.ProjectedPosition}} · {{.Name}}</option>{{end}}{{end}}
+            </select>
+        </div>
+        {{else}}
         <div class="form-field">
             <label for="level-game-id">Game ID *</label>
             <input id="level-game-id" name="game_id" type="number" min="1" max="9007199254740991" step="1" {{if .Form.GameID}}value="{{.Form.GameID}}"{{end}} required placeholder="Enter the ID from Geometry Dash">
             <p class="field-hint">The level ID in Geometry Dash.</p>
         </div>
+        {{end}}
         <div class="form-field">
             <label for="level-name">Level name *</label>
             <input id="level-name" name="name" type="text" value="{{.Form.Name}}" maxlength="255" required placeholder="e.g. Bloodbath">
@@ -38,13 +54,14 @@
                     <option value="Extreme" {{if eq .Form.Difficulty "Extreme"}}selected{{end}}>Extreme Demon</option>
                 </select>
             </div>
-            <div class="form-field">
+            {{if ne .Form.List "future"}}<div class="form-field">
                 <label for="level-position">Placement *</label>
                 <input id="level-position" name="position" type="number" min="1" step="1" {{if gt .Form.Position 0}}value="{{.Form.Position}}"{{end}} required placeholder="1" aria-describedby="position-hint">
                 <p class="field-hint" id="position-hint">#1 is the highest placement. Placement determines points.</p>
             </div>
+            {{end}}
         </div>
-        <div class="form-field">
+        {{if ne .Form.List "future"}}<div class="form-field">
             <label for="level-video">Video URL</label>
             <input id="level-video" name="video_url" type="url" value="{{.Form.VideoURL}}" placeholder="https://www.youtube.com/watch?v=…" aria-describedby="video-hint">
             <p class="field-hint" id="video-hint">Optional. Enter the full URL of the completion video.</p>
@@ -53,6 +70,7 @@
             <label for="level-verifier">Verifier</label>
             <input id="level-verifier" name="verifier" type="text" value="{{.Form.Verifier}}" maxlength="64">
         </div>
+        {{end}}
         <div class="form-field">
             <label for="level-icon">Icon URL</label>
             <input id="level-icon" name="icon" type="url" value="{{.Form.Icon}}" placeholder="https://example.com/icon.png">
@@ -60,7 +78,7 @@
         {{if .Preview}}<p class="field-hint" id="save-hint">Saving is unavailable in preview mode.</p>{{end}}
         <div class="form-actions">
             <button class="button" type="submit" {{if .Preview}}disabled aria-describedby="save-hint"{{end}}>{{if .EditID}}Save level{{else}}Add level{{end}}</button>
-            <a href="/demonlist">Cancel</a>
+            <a href="{{if eq .Form.List "future"}}/future{{else}}/demonlist{{end}}">Cancel</a>
         </div>
     </form>
 </section>

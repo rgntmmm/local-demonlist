@@ -8,6 +8,23 @@
     const logo = header.querySelector('.logo');
     header.classList.add('single-row');
 
+    const picker = links.querySelector('.list-picker');
+    if (picker) {
+        document.addEventListener('click', event => {
+            if (!picker.contains(event.target)) picker.open = false;
+        });
+        picker.addEventListener('focusout', event => {
+            if (!picker.contains(event.relatedTarget)) picker.open = false;
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && picker.open) {
+                event.preventDefault();
+                picker.open = false;
+                picker.querySelector('summary').focus();
+            }
+        });
+    }
+
     function updateLayout() {
         // Measure the full desktop row even while the real links are in the drawer.
         const measure = document.createElement('div');

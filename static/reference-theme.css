@@ -43,14 +43,14 @@ header {
     text-shadow: 2px 2px #0c0913;
 }
 .logo:hover { color: var(--accent); }
-.navigation a, .account-nav a, .account-nav button,
+.navigation a, .list-picker summary, .account-nav a, .account-nav button,
 .account-nav .header-primary {
     background: #191c2a;
     border-color: var(--line);
     color: var(--ink);
     font-family: var(--display);
 }
-.navigation a:hover, .account-nav a:hover, .account-nav button:hover,
+.navigation a:hover, .list-picker summary:hover, .account-nav a:hover, .account-nav button:hover,
 .account-nav .header-primary:hover { background: #303850; color: white; }
 
 a { color: var(--accent); }
@@ -67,6 +67,17 @@ a:focus-visible, button:focus-visible,
     color: var(--ink);
     background: #191c2a;
     border-color: var(--edge);
+}
+.list-controls .difficulty-filter {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23dce1f4' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-size: 12px 8px;
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+}
+@media (forced-colors: active) {
+    .list-controls .difficulty-filter { appearance: auto; background-image: none; }
 }
 input::placeholder { color: #bfb4ca; }
 .search-submit { color: var(--ink); }
@@ -334,3 +345,88 @@ html:has(#mobile-menu[open]) { overflow: hidden; }
     #mobile-menu[open] { animation: menu-slide-in .2s ease-out; }
     @keyframes menu-slide-in { from { transform: translateX(-100%); } }
 }
+
+.welcome-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: clamp(1.25rem, 5vw, 4rem);
+    border: 1px solid #716796;
+    background: repeating-linear-gradient(135deg, transparent 0 27px, #c2b5ff12 27px 28px),
+        linear-gradient(115deg, #191e38 12%, #3a3368 66%, #59478a);
+}
+.welcome-hero .eyebrow { margin: 0 0 .8rem; color: #ded7ff; }
+.welcome-hero h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 8vw, 6.6rem);
+    line-height: .94;
+    letter-spacing: -.035em;
+}
+.welcome-hero img {
+    width: clamp(3rem, 16vw, 10rem);
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 10px 16px #13102488);
+}
+.welcome-links { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+.welcome-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: start;
+    gap: .6rem 1rem;
+    padding: clamp(1.2rem, 3vw, 2rem);
+    color: var(--ink);
+    text-decoration: none;
+    border: 1px solid var(--edge);
+    border-top: 3px solid #8cb6ff;
+    background: #202536;
+}
+.welcome-card:hover, .welcome-card:focus-visible { background: #30364c; border-color: var(--accent); }
+.welcome-card h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 2rem); }
+.welcome-card p { grid-column: 1; margin: 0; color: var(--muted); line-height: 1.5; }
+.welcome-arrow { font-size: 1.5rem; line-height: 1.15; }
+.welcome-future { border-top-color: var(--accent); }
+.welcome-players { grid-column: 1 / -1; border-top-color: #86c4b0; }
+@media (max-width: 640px) {
+    .welcome-links { grid-template-columns: 1fr; }
+}
+
+.level-form [aria-label="Choose destination list"] [aria-current="page"] {
+    background: var(--gradient);
+    border-color: var(--accent);
+}
+
+.list-picker { position: relative; }
+.list-picker summary { list-style: none; }
+.list-picker summary::-webkit-details-marker { display: none; }
+.list-picker summary::after {
+    content: "";
+    width: .42em;
+    height: .42em;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+.list-picker[open] summary::after { transform: translateY(1px) rotate(225deg); }
+.list-picker summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.list-options {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 4px);
+    left: 0;
+    display: grid;
+    gap: 2px;
+    min-width: max-content;
+    padding: 5px;
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    background: #191c2a;
+    box-shadow: 0 6px 18px #090b1466;
+}
+.list-options a { justify-content: flex-start; border-color: transparent; }
+#mobile-menu .list-picker summary { width: 100%; box-sizing: border-box; }
+#mobile-menu .list-options { position: static; margin-top: 4px; box-shadow: none; }
+
+.promotion-panel { width: 100%; box-sizing: border-box; margin-top: 1rem; }
+.promotion-panel .button { justify-self: start; }

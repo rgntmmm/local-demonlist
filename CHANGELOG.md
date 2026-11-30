@@ -41,3 +41,18 @@ Now the site checks if the new version of the list is available and, if it is, r
 ### Bugfix #2
 
 - Some admin features fixed
+
+## Update 1.1.0. What's new? (Nov 30, 2026)
+
+### Future Demonlist
+
+- Added Future Demonlist which contains upcoming list levels
+- Added some admin features for Future List
+
+### Design changes
+
+- Added Welcome page
+
+### Cosmetic changes
+
+- Fixed design

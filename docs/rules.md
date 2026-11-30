@@ -16,7 +16,7 @@ Each person may have one player profile. Changing a nickname does not reset achi
 
 ## 2. Eligible levels
 
-To qualify, a level must be available in Geometry Dash (there must be at least one existing copy, unpublished levels are allowed) and have at least one verified completion by a ranked participant.
+To qualify for Classic, a level must be available in Geometry Dash (there must be at least one existing copy, unpublished levels are allowed) and have at least one verified completion by a ranked participant.
 
 Each entry includes the following details.
 
@@ -29,6 +29,8 @@ Each entry includes the following details.
 - Video link (for admins: if available)
 
 The in-game level ID is recorded if the site has a field for it. The moderation team adds levels and manages their positions.
+
+Future Demonlist shows projected positions for upcoming levels alongside Classic entries. Upcoming levels become eligible for submissions when an admin moves them to Classic with an official position, verifier, in-game ID and verification video.
 
 ## 3. Level placement
 
@@ -91,7 +93,7 @@ Review times depend on the number of submissions and how difficult they are to v
 
 Only verified completions earn points. Each level can earn points for a player once, even if they complete it again.
 
-Points are based on the level's current position.
+Points are based on the level's current Classic position.
 
 | Position | Points |
 |----------|--------|

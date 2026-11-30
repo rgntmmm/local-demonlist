@@ -1,7 +1,12 @@
-const deleteToggle = document.querySelector('button[aria-controls="delete-confirmation"]');
-const confirmation = document.getElementById("delete-confirmation");
+const actionButtons = document.querySelectorAll('.level-management button[aria-controls]');
 
-deleteToggle.addEventListener("click", () => {
-    confirmation.hidden = !confirmation.hidden;
-    deleteToggle.setAttribute("aria-expanded", String(!confirmation.hidden));
-});
+for (const button of actionButtons) {
+    button.addEventListener('click', () => {
+        const opening = button.getAttribute('aria-expanded') === 'false';
+        for (const other of actionButtons) {
+            const expanded = opening && other === button;
+            document.getElementById(other.getAttribute('aria-controls')).hidden = !expanded;
+            other.setAttribute('aria-expanded', String(expanded));
+        }
+    });
+}

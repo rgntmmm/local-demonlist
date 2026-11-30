@@ -39,6 +39,7 @@ func RegisterLevelManagement(r *gin.Engine, pool *pgxpool.Pool) {
 	admin.GET("/:id/edit", levelFormHandler(pool))
 	admin.POST("", CreateLevelHandler(pool))
 	admin.POST("/:id/edit", saveLevelHandler(pool, true))
+	admin.POST("/:id/promote", promoteLevelHandler(pool))
 	admin.POST("/:id/archive", archiveLevelHandler(pool))
 	admin.POST("/:id/restore", restoreLevelHandler(pool))
 	admin.POST("/:id/delete", deleteLevelHandler(pool))
@@ -58,8 +59,9 @@ func levelFormHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 		var form models.CreateLevelRequest
 		var id int64
 		if c.Param("id") == "" {
+			form.List = c.Query("list")
 			if err := pool.QueryRow(c.Request.Context(),
-				"SELECT COUNT(*) + 1 FROM levels WHERE archived_at IS NULL").Scan(&form.Position); err != nil {
+				"SELECT COUNT(*) + 1 FROM levels WHERE position IS NOT NULL").Scan(&form.Position); err != nil {
 				pageError(c, err)
 				return
 			}
@@ -70,9 +72,11 @@ func levelFormHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 				return
 			}
 			err := pool.QueryRow(c.Request.Context(), `
-				SELECT game_id, name, author, difficulty, position, COALESCE(video_url, ''), COALESCE(verifier, ''), COALESCE(level_icon, '')
+				SELECT COALESCE(game_id, 0), name, author, difficulty, COALESCE(position, 0), COALESCE(video_url, ''), COALESCE(verifier, ''), COALESCE(level_icon, ''),
+                    CASE WHEN status='upcoming' THEN 'future' ELSE 'classic' END,
+                    COALESCE((SELECT n.id FROM future_placements f JOIN future_placements n ON n.projected_position=f.projected_position+1 WHERE f.id=levels.id),0)
 				FROM levels WHERE id = $1 AND archived_at IS NULL`, id).
-				Scan(&form.GameID, &form.Name, &form.Author, &form.Difficulty, &form.Position, &form.VideoURL, &form.Verifier, &form.Icon)
+				Scan(&form.GameID, &form.Name, &form.Author, &form.Difficulty, &form.Position, &form.VideoURL, &form.Verifier, &form.Icon, &form.List, &form.BeforeID)
 			if errors.Is(err, pgx.ErrNoRows) {
 				c.String(http.StatusNotFound, "Level not found")
 				return
@@ -82,7 +86,7 @@ func levelFormHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 				return
 			}
 		}
-		renderPage(c, http.StatusOK, "add_level.html", gin.H{"Form": form, "EditID": id})
+		renderLevelForm(c, pool, http.StatusOK, form, id, "")
 	}
 }
 
@@ -112,11 +116,20 @@ func saveLevelHandler(pool *pgxpool.Pool, editing bool) gin.HandlerFunc {
 				c.JSON(status, gin.H{"error": message})
 				return
 			}
-			renderPage(c, status, "add_level.html", gin.H{"Form": form, "EditID": id, "Error": message})
+			renderLevelForm(c, pool, status, form, id, message)
 		}
 		middleware.LimitRequestBody(c, 8192)
 		if err := c.ShouldBind(&form); err != nil {
 			fail(http.StatusBadRequest, "Enter a positive numeric game ID and check the level name, creator, difficulty, and placement.")
+			return
+		}
+		future := form.List == "future"
+		if !future && (form.GameID == 0 || form.Position == 0) {
+			fail(http.StatusBadRequest, "Classic requires a game ID and an official placement.")
+			return
+		}
+		if future && (form.GameID != 0 || form.Verifier != "" || form.VideoURL != "" || form.Position != 0) {
+			fail(http.StatusBadRequest, "Enter verification details and official placement when moving the level to Classic.")
 			return
 		}
 		form.Name = strings.TrimSpace(form.Name)
@@ -154,14 +167,10 @@ func saveLevelHandler(pool *pgxpool.Pool, editing bool) gin.HandlerFunc {
 			pageError(c, err)
 			return
 		}
-		var count int
-		if err = tx.QueryRow(ctx, "SELECT COUNT(*) FROM levels WHERE archived_at IS NULL").Scan(&count); err != nil {
-			pageError(c, err)
-			return
-		}
 		var oldPosition int
 		if editing {
-			err = tx.QueryRow(ctx, "SELECT position FROM levels WHERE id = $1 AND archived_at IS NULL", id).Scan(&oldPosition)
+			var upcoming bool
+			err = tx.QueryRow(ctx, "SELECT COALESCE(position, 0), status='upcoming' FROM levels WHERE id=$1 AND archived_at IS NULL", id).Scan(&oldPosition, &upcoming)
 			if errors.Is(err, pgx.ErrNoRows) {
 				c.String(http.StatusNotFound, "Level not found")
 				return
@@ -170,39 +179,61 @@ func saveLevelHandler(pool *pgxpool.Pool, editing bool) gin.HandlerFunc {
 				pageError(c, err)
 				return
 			}
+			if upcoming != future {
+				c.String(http.StatusConflict, "List changed. Reopen the level to edit its current placement.")
+				return
+			}
+		}
+		if future {
+			id, err = saveUpcoming(ctx, tx, id, form)
+			if errors.Is(err, pgx.ErrNoRows) {
+				tx.Rollback(ctx)
+				fail(http.StatusConflict, "Choose another placement. The selected level is no longer available.")
+				return
+			}
 		} else {
-			count++
-		}
-		if form.Position > count {
-			fail(http.StatusBadRequest, "Highest allowed placement number: "+strconv.Itoa(count))
-			return
-		}
-		if editing {
-			_, err = tx.Exec(ctx, `
+			var count int
+			if err = tx.QueryRow(ctx, "SELECT count(position) FROM levels").Scan(&count); err != nil {
+				pageError(c, err)
+				return
+			}
+			if !editing {
+				count++
+			}
+			if form.Position > count {
+				tx.Rollback(ctx)
+				fail(http.StatusBadRequest, "Highest allowed placement number: "+strconv.Itoa(count))
+				return
+			}
+			if editing {
+				_, err = tx.Exec(ctx, `
 				UPDATE levels SET position = CASE WHEN $2::integer < $3::integer THEN position + 1 ELSE position - 1 END
 				WHERE id <> $1 AND archived_at IS NULL AND
 				(($2::integer < $3::integer AND position >= $2::integer AND position < $3::integer)
 				 OR ($2::integer > $3::integer AND position > $3::integer AND position <= $2::integer))`, id, form.Position, oldPosition)
-		} else {
-			_, err = tx.Exec(ctx, queries.Levels("shift_positions"), form.Position)
-		}
-		if err != nil {
-			pageError(c, err)
-			return
-		}
-		if editing {
-			_, err = tx.Exec(ctx, `
+			} else {
+				_, err = tx.Exec(ctx, queries.Levels("shift_positions"), form.Position)
+			}
+			if err != nil {
+				pageError(c, err)
+				return
+			}
+			if editing {
+				_, err = tx.Exec(ctx, `
 				UPDATE levels SET name=$2, author=$3, difficulty=$4, position=$5, video_url=NULLIF($6, ''), verifier=NULLIF($7, ''), level_icon=NULLIF($8, ''), game_id=$9
 				WHERE id=$1`, id, form.Name, form.Author, form.Difficulty, form.Position, form.VideoURL, form.Verifier, form.Icon, form.GameID)
-		} else {
-			err = tx.QueryRow(ctx, queries.Levels("insert"), form.Name, form.Author, form.Difficulty, form.Position, form.VideoURL, form.Verifier, form.Icon, form.GameID).Scan(&id)
+			} else {
+				err = tx.QueryRow(ctx, queries.Levels("insert"), form.Name, form.Author, form.Difficulty, form.Position, form.VideoURL, form.Verifier, form.Icon, form.GameID).Scan(&id)
+			}
 		}
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "22023" {
+			tx.Rollback(ctx)
 			fail(http.StatusBadRequest, "Verifier nickname is too long or matches multiple accounts.")
 			return
 		}
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "levels_game_id_unique" {
+			tx.Rollback(ctx)
 			fail(http.StatusConflict, "A level with this game ID already exists.")
 			return
 		}
@@ -224,7 +255,7 @@ func saveLevelHandler(pool *pgxpool.Pool, editing bool) gin.HandlerFunc {
 			if editing {
 				status = http.StatusOK
 			}
-			c.JSON(status, models.Level{GameID: form.GameID, ID: int(id), Name: form.Name, Author: form.Author,
+			c.JSON(status, models.Level{Upcoming: future, GameID: form.GameID, ID: int(id), Name: form.Name, Author: form.Author,
 				Difficulty: form.Difficulty, Position: form.Position, VideoURL: form.VideoURL, Verifier: form.Verifier, Icon: form.Icon, Points: points})
 			return
 		}
@@ -260,6 +291,10 @@ func archiveLevelHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 			return
 		}
 		if position != nil {
+			if _, err = tx.Exec(ctx, queries.Levels("reanchor"), id, *position); err != nil {
+				pageError(c, err)
+				return
+			}
 			if _, err = tx.Exec(ctx, "UPDATE levels SET position=NULL, archived_at=now() WHERE id=$1", id); err != nil {
 				pageError(c, err)
 				return
@@ -304,6 +339,12 @@ func deleteLevelHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 		if err != nil {
 			pageError(c, err)
 			return
+		}
+		if position != nil {
+			if _, err = tx.Exec(ctx, queries.Levels("reanchor"), id, *position); err != nil {
+				pageError(c, err)
+				return
+			}
 		}
 		// The row lock prevents new foreign-key references until commit.
 		if _, err = tx.Exec(ctx, "DELETE FROM player_completions WHERE level_id=$1", id); err != nil {

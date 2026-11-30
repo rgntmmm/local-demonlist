@@ -72,7 +72,7 @@ func SubmitCompletionHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 			}
 		}
 		rows, err := pool.Query(c.Request.Context(),
-			"SELECT id FROM levels WHERE game_id::text=$1 OR lower(name)=lower($1)", form.Level)
+			"SELECT id FROM levels WHERE position IS NOT NULL AND (game_id::text=$1 OR lower(name)=lower($1))", form.Level)
 		if err != nil {
 			pageError(c, err)
 			return
@@ -92,7 +92,8 @@ func SubmitCompletionHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 		}
 		result, err := pool.Exec(c.Request.Context(), `
             INSERT INTO player_completions(player_id,level_id,video_url,attempts,contact_type,contact)
-            VALUES ($1,$2,NULLIF($3,''),$4,$5,$6)
+            SELECT $1, eligible.id, NULLIF($3,''), $4, $5, $6
+            FROM (SELECT id FROM levels WHERE id=$2 AND position IS NOT NULL FOR SHARE) eligible
             ON CONFLICT (player_id,level_id) DO NOTHING`,
 			c.GetInt64("accountID"), ids[0], form.VideoURL, form.Attempts, form.ContactType, form.Contact)
 		if err != nil {
@@ -100,7 +101,7 @@ func SubmitCompletionHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 			return
 		}
 		if result.RowsAffected() == 0 {
-			fail(http.StatusConflict, "You already have a submission or completion for this level.")
+			fail(http.StatusConflict, "This level is no longer accepting submissions or you already have a record for it.")
 			return
 		}
 		c.Redirect(http.StatusSeeOther, "/completion-requests/new?sent=1")

@@ -1,0 +1,17 @@
+{{define "promotion-fields"}}
+    <div class="form-field"><label for="official-position">Classic placement</label><input type="number" id="official-position" name="position" min="1" value="{{.Position}}" required></div>
+    <div class="form-field"><label for="promotion-game">In-game ID</label><input type="number" id="promotion-game" name="game_id" min="1" max="9007199254740991" {{if .GameID}}value="{{.GameID}}"{{end}} required></div>
+    <div class="form-field"><label for="promotion-verifier">Verifier</label><input id="promotion-verifier" name="verifier" maxlength="64" value="{{.Verifier}}" required></div>
+    <div class="form-field"><label for="promotion-video">Verification video URL</label><input type="url" id="promotion-video" name="video_url" value="{{.VideoURL}}" required></div>
+    <button class="button" type="submit">Move to Classic</button>
+{{end}}
+{{define "promote.html"}}
+{{template "header" .}}
+<h1>Move to Classic</h1>
+<form class="panel level-form" action="/levels/{{.ID}}/promote" method="post">
+    <p role="alert" class="form-error">{{.Error}}</p>
+    {{template "promotion-fields" .Form}}
+    <a href="/levels/{{.ID}}">Return to level</a>
+</form>
+{{template "footer" .}}
+{{end}}

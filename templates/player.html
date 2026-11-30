@@ -9,6 +9,26 @@
         <h1>{{.Player.Name}}</h1>
         <p class="muted">Verified completions on Local Demonlist.</p>
     </div>
+    {{if .IsAdmin}}
+    <div class="level-management">
+        {{if .Player.LeaderboardRemoved}}
+        <p class="muted">Removed from the leaderboard.</p>
+        {{else}}
+        <button class="button delete-toggle" type="button" aria-expanded="false" aria-controls="delete-confirmation">Remove from leaderboard</button>
+        {{if .VerifiedClassic}}
+        <div id="delete-confirmation" class="panel delete-confirmation" hidden>
+            <p>This player cannot be removed while listed as the verifier of an active Classic level.</p>
+        </div>
+        {{else}}
+        <form id="delete-confirmation" class="panel delete-confirmation" action="/players/{{.Player.ID}}/remove-from-leaderboard" method="post" hidden>
+            <p>Remove {{.Player.Name}} from the standings? Their profile and completion history will remain available.</p>
+            <button class="button delete-toggle" type="submit">Confirm removal</button>
+        </form>
+        {{end}}
+        <script src="/static/js/level-actions.js?v=2" defer></script>
+        {{end}}
+    </div>
+    {{end}}
     <dl class="summary-stats">
         <div class="panel"><dt>Rank</dt><dd>{{if .Player.Rank}}#{{.Player.Rank}}{{else}}—{{end}}</dd></div>
         <div class="panel"><dt>Points</dt><dd>{{.Player.Points}}</dd></div>

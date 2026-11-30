@@ -1,30 +1,41 @@
 {{/* Data: {Level models.Level, Records []{PlayerID int, PlayerName string, VideoURL string}}. */}}
 {{define "level.html"}}
 {{template "header" .}}
-<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/demonlist">Demonlist</a> / <span aria-current="page">{{.Level.Name}}</span></nav>
+<nav class="breadcrumbs" aria-label="Breadcrumb">{{if .Level.Upcoming}}<a href="/future">Future Demonlist</a>{{else}}<a href="/demonlist">Demonlist</a>{{end}} / <span aria-current="page">{{.Level.Name}}</span></nav>
 <article>
     <div class="page-heading">
-        <p class="eyebrow">{{if .Level.Position}}PLACEMENT #{{.Level.Position}}{{else}}ARCHIVED{{end}}</p>
+        <p class="eyebrow">{{if .Level.Upcoming}}UPCOMING · PROJECTED #{{.Level.ProjectedPosition}}{{else if .Level.Position}}PLACEMENT #{{.Level.Position}}{{else}}ARCHIVED{{end}}</p>
         <h1>{{.Level.Name}}</h1>
         <p class="muted">Creator: {{.Level.Author}}</p>
     </div>
     {{if .IsAdmin}}
     <div class="level-management">
         <div class="form-actions">
-            {{if .Level.Position}}
+            {{if or .Level.Upcoming .Level.Position}}
             <a class="button" href="/levels/{{.Level.ID}}/edit">Edit level or placement</a>
-            <form action="/levels/{{.Level.ID}}/archive" method="post">
+            {{end}}
+            {{if .Level.Position}}<form action="/levels/{{.Level.ID}}/archive" method="post">
                 <button class="button" type="submit">Archive level</button>
             </form>
             {{end}}
             <button class="button delete-toggle" type="button" aria-expanded="false" aria-controls="delete-confirmation">Delete level</button>
+            {{if .Level.Upcoming}}
+            <button class="button" type="button" aria-expanded="false" aria-controls="promotion-panel">Move to Classic</button>
+            {{end}}
         </div>
+        {{if .Level.Upcoming}}
+        <div id="promotion-panel" class="panel promotion-panel" hidden>
+            <form class="level-form" method="post" action="/levels/{{.Level.ID}}/promote">
+                {{template "promotion-fields" .Promotion}}
+            </form>
+        </div>
+        {{end}}
         <form id="delete-confirmation" class="panel delete-confirmation" action="/levels/{{.Level.ID}}/delete" method="post" hidden>
             <p>This permanently deletes the level and all its submissions and completions. Players lose the points earned for this level. List positions and rankings are recalculated.</p>
             <button class="button delete-toggle" type="submit">Permanently delete level</button>
         </form>
     </div>
-    <script src="/static/js/level-actions.js" defer></script>
+    <script src="/static/js/level-actions.js?v=2" defer></script>
     {{end}}
     {{if .Level.Icon}}
     <figure class="level-hero">
@@ -35,23 +46,27 @@
         <section class="panel" aria-labelledby="level-details">
             <h2 id="level-details">Level details</h2>
             <dl class="stats">
-                <div><dt>Game ID</dt><dd>{{.Level.GameID}}</dd></div>
+                {{if .Level.Upcoming}}
+                <div><dt>Projected placement</dt><dd>#{{.Level.ProjectedPosition}}</dd></div>
+                {{else}}<div><dt>Game ID</dt><dd>{{.Level.GameID}}</dd></div>
                 <div><dt>Placement</dt><dd>{{if .Level.Position}}#{{.Level.Position}}{{else}}Archived{{end}}</dd></div>
-                <div><dt>Difficulty</dt><dd>{{.Level.Difficulty}} Demon</dd></div>
-                <div><dt>Completion points</dt><dd>{{.Level.Points}}</dd></div>
+                {{end}}<div><dt>Difficulty</dt><dd>{{.Level.Difficulty}} Demon</dd></div>
+                {{if not .Level.Upcoming}}<div><dt>Completion points</dt><dd>{{.Level.Points}}</dd></div>
                 <div><dt>Verifier</dt><dd>{{if .Level.Verifier}}{{.Level.Verifier}}{{else}}Unknown{{end}}</dd></div>
+                {{end}}
             </dl>
-            {{if .Level.VideoURL}}<a class="button" href="{{.Level.VideoURL}}" target="_blank" rel="noopener noreferrer">Watch video ↗</a>{{else}}<p class="muted">No video available.</p>{{end}}
+            {{if not .Level.Upcoming}}{{if .Level.VideoURL}}<a class="button" href="{{.Level.VideoURL}}" target="_blank" rel="noopener noreferrer">Watch video ↗</a>{{else}}<p class="muted">No video available.</p>{{end}}{{end}}
         </section>
         <section class="panel" aria-labelledby="records-title">
             <h2 id="records-title">Verified completions</h2>
+            {{if .Level.Upcoming}}<p class="muted">Record submissions open when this level enters Classic.</p>{{else}}
             <ul class="record-list">
                 {{range .Records}}
                 <li><a href="/players/{{.PlayerID}}">{{.PlayerName}}</a><div class="record-result"><span class="badge">100%</span>{{if .VideoURL}}<a href="{{.VideoURL}}" target="_blank" rel="noopener noreferrer">Video ↗</a>{{end}}</div></li>
                 {{else}}
                 <li class="empty-state">No verified completions yet.</li>
                 {{end}}
-            </ul>
+            </ul>{{end}}
         </section>
     </div>
 </article>
